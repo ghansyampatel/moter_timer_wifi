@@ -10,11 +10,24 @@ android {
         applicationId "com.esptimer.app"
         minSdk 23
         targetSdk 34
-        versionCode 6
-        versionName "5.0"
+        versionCode 7
+        versionName "5.1"
+    }
+
+    // Pakki key: har GitHub build par same hastakshar, taaki naya APK purane ke upar install ho jaye
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
         }
