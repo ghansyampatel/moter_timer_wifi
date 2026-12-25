@@ -10,8 +10,8 @@ android {
         applicationId "com.esptimer.app"
         minSdk 23
         targetSdk 34
-        versionCode 3
-        versionName "3.1"
+        versionCode 6
+        versionName "5.0"
     }
 
     buildTypes {

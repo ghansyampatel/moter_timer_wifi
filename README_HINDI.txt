@@ -14,7 +14,7 @@ ESP टाइमर - Android ऐप (APK) बनाने का तरीक�
    (फ़ोन "Unknown apps" की अनुमति मांगेगा, वह दे दें।)
 
 चलाने से पहले:
-- D1 Mini में D1Mini_Pump_Timer_Schedule_v3_1.ino वाला कोड अपलोड होना चाहिए।
+- D1 Mini में D1Mini_Pump_Firebase_v4 (config.h bharke) वाला कोड अपलोड होना चाहिए।
 - फ़ोन का WiFi "ESP-Timer" से जुड़ा होना चाहिए (पासवर्ड 12345678)।
 - फिर ऐप खोलें। नीचे "ESP से जुड़ा है" दिखेगा।
 

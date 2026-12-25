@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>पंप टाइमर (घर पर)</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:14px;text-align:center}
+.card{max-width:400px;margin:0 auto 14px;background:#1e293b;border-radius:16px;padding:18px}
+h2{margin:2px 0 8px;font-size:20px}
+h3{margin:0 0 10px;font-size:17px}
+#disp{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0}
+#st,#clk,#schSt{font-size:14px;color:#94a3b8;min-height:18px}
+#sig{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:#94a3b8;margin:6px 0}
+.bars{display:inline-flex;align-items:flex-end;gap:3px;height:20px}
+.bars i{display:block;width:6px;background:#334155;border-radius:2px}
+.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:10px}.bars i:nth-child(3){height:15px}.bars i:nth-child(4){height:20px}
+.bars.l1 i.on{background:#ef4444}.bars.l2 i.on{background:#f59e0b}.bars.l3 i.on,.bars.l4 i.on{background:#22c55e}
+#relay{display:inline-block;margin:6px 0 2px;padding:6px 14px;border-radius:20px;font-weight:600;background:#334155}
+#relay.on{background:#166534;color:#dcfce7}
+.bar{height:8px;background:#334155;border-radius:4px;overflow:hidden;margin:10px 0 14px}
+#fill{height:100%;width:0;background:#22c55e;transition:width .3s}
+.row{display:flex;gap:8px;justify-content:center;margin:8px 0}
+label{font-size:12px;color:#94a3b8;display:block;margin-bottom:4px}
+input{font-size:20px;padding:8px;border-radius:8px;border:none;text-align:center;background:#0f172a;color:#fff}
+.num{width:66px}
+button{flex:1;font-size:17px;padding:13px;border:none;border-radius:10px;color:#fff;font-weight:600}
+button:active{opacity:.7}
+.p{font-size:14px;padding:9px;background:#334155}
+#bStart{background:#22c55e}#bPause{background:#f59e0b}#bStop{background:#ef4444}
+select{font-size:15px;padding:10px;border-radius:8px;width:100%;background:#0f172a;color:#fff;border:none}
+.slot{display:flex;align-items:center;gap:8px;background:#0f172a;border-radius:10px;padding:8px;margin:8px 0}
+.slot input[type=checkbox]{width:26px;height:26px}
+.slot input[type=time]{font-size:18px;width:120px;padding:6px}
+.slot .dur{width:62px;font-size:18px;padding:6px}
+.slot span{font-size:13px;color:#94a3b8}
+#bSave{background:#2563eb;width:100%;margin-top:6px}
+#bSkip{background:#ef4444;width:100%;margin-top:8px;display:none}
+#conn,#saveMsg{font-size:13px;min-height:18px;margin-top:8px}
+.ok{color:#22c55e}.bad{color:#ef4444}.warn{color:#f59e0b}
+.wf label{text-align:left;margin-top:8px}
+.wf input[type=text],.wf input[type=password]{width:100%;box-sizing:border-box;font-size:16px;text-align:left}
+.wf .chk{display:flex;gap:10px;align-items:center;font-size:15px;color:#e2e8f0;margin:12px 0 4px;text-align:left}
+.wf .chk input{width:24px;height:24px}
+#scanList button{display:block;width:100%;text-align:left;font-size:15px;padding:10px;margin-top:6px;background:#0f172a}
+#ipBox{display:none}
+.small{font-size:13px;color:#94a3b8;text-align:left;margin-top:6px}
+#appSet{font-size:13px;color:#94a3b8;text-align:left;display:none}
+#ip{width:100%;box-sizing:border-box;font-size:15px;text-align:left;margin-top:6px}
+#saveIp{margin-top:8px;font-size:14px;padding:10px;background:#334155;width:100%}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h2 id="hTitle">⏱ ESP पंप टाइमर</h2>
+<div id="modeTxt" style="font-size:13px;color:#94a3b8;min-height:16px"></div>
+<div id="clk">घड़ी: --:--:--</div>
+<div id="sig"><span class="bars" id="bars"><i></i><i></i><i></i><i></i></span><span id="sigTxt">सिग्नल: --</span></div>
+<div id="relay">पंप OFF</div>
+<div id="conn"></div>
+<div id="net" style="font-size:13px;color:#94a3b8;min-height:16px"></div>
+</div>
+
+<div class="card">
+<h3>📅 रोज़ का शेड्यूल</h3>
+<div id="schSt"></div>
+<button id="bSkip" onclick="cmd('/stop')">अभी का शेड्यूल रोकें</button>
+<div id="slots"></div>
+<button id="bSave" onclick="saveSched()">शेड्यूल सेव करें</button>
+<div id="saveMsg"></div>
+</div>
+
+<div class="card">
+<h3>⏲ एक बार का टाइमर</h3>
+<div id="disp">00:00:00</div>
+<div id="st">तैयार</div>
+<div class="bar"><div id="fill"></div></div>
+<div class="row">
+ <div><label>घंटे</label><input class="num" id="h" type="number" min="0" max="99" value="0"></div>
+ <div><label>मिनट</label><input class="num" id="m" type="number" min="0" max="59" value="5"></div>
+ <div><label>सेकंड</label><input class="num" id="s" type="number" min="0" max="59" value="0"></div>
+</div>
+<div class="row">
+ <button class="p" onclick="pre(60)">1m</button>
+ <button class="p" onclick="pre(300)">5m</button>
+ <button class="p" onclick="pre(600)">10m</button>
+ <button class="p" onclick="pre(1800)">30m</button>
+ <button class="p" onclick="pre(3600)">1h</button>
+</div>
+<div class="row">
+ <select id="mode">
+  <option value="0">टाइमर चलते समय पंप ON</option>
+  <option value="1">टाइमर खत्म होने पर पंप ON</option>
+ </select>
+</div>
+<div class="row">
+ <button id="bStart" onclick="start()">शुरू</button>
+ <button id="bPause" onclick="pr()">रोकें</button>
+ <button id="bStop" onclick="cmd('/stop')">बंद</button>
+</div>
+</div>
+
+<div class="card wf" id="wifi">
+<h3>📶 घर का WiFi और पक्का IP</h3>
+<div class="small" id="netInfo">जानकारी ला रहा है...</div>
+<label>WiFi का नाम</label>
+<div class="row" style="margin:4px 0"><input type="text" id="wSsid" autocomplete="off" spellcheck="false" style="flex:1"><button class="p" id="bScan" onclick="scan()" style="flex:none">WiFi खोजें</button></div>
+<div id="scanList"></div>
+<label>WiFi का पासवर्ड</label>
+<input type="password" id="wPass" autocomplete="off" placeholder="वही WiFi रखना हो तो खाली छोड़ें">
+<label class="chk"><input type="checkbox" id="wSt" onchange="ipToggle()"> पक्का IP चालू करें</label>
+<div id="ipBox">
+ <button class="p" onclick="fillIp()" style="width:100%;margin:6px 0">अभी वाले नेटवर्क से भरें (.200)</button>
+ <label>पक्का IP</label><input type="text" id="wIp" placeholder="192.168.0.200" inputmode="decimal">
+ <label>Gateway (राउटर का IP)</label><input type="text" id="wGw" placeholder="192.168.0.1" inputmode="decimal">
+ <label>Subnet</label><input type="text" id="wMask" value="255.255.255.0" inputmode="decimal">
+ <div class="small">गलत IP डल गया तो ESP 90 सेकंड बाद अपने आप राउटर वाले IP से जुड़ जाएगा।</div>
+</div>
+<button class="blue" id="bNet" onclick="saveNet()" style="background:#2563eb;width:100%;margin-top:12px">WiFi सेटिंग सेव करें</button>
+<div id="netMsg" class="small" style="min-height:18px"></div>
+<button class="p" onclick="resetNet()" style="width:100%;margin-top:8px;font-size:13px">config.h वाली WiFi पर लौटें</button>
+</div>
+
+<div class="card" id="appSet">
+ <span id="ipLbl">ESP का पता</span>
+ <input id="ip" type="text" value="http://192.168.4.1" inputmode="url">
+ <button id="saveIp" onclick="saveIp()">सेव करें</button>
+ <div class="small" id="ipHelp"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const onEsp=location.protocol.indexOf('http')===0;
+const routerMode=!onEsp&&location.search.indexOf('router')>=0;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null}}
+let base='';
+if(!onEsp){
+ $('appSet').style.display='block';
+ if(routerMode){
+  const ip=ls('espRouterIp');
+  base=ip?'http://'+ip:'';
+  $('hTitle').textContent='🏠 घर के WiFi से';
+  $('modeTxt').textContent='फ़ोन और ESP एक ही राउटर पर हों, इंटरनेट न हो तब भी चलेगा';
+  $('ipLbl').textContent='ESP का घर वाला IP (पक्का IP)';
+  $('ipHelp').textContent='यह अपने आप भर जाता है जब ऐप एक बार ESP से जुड़ता है। चाहें तो हाथ से डालें, जैसे 192.168.0.200';
+ }else{
+  base=ls('espBase')||'http://192.168.4.1';
+  $('hTitle').textContent='📶 सीधे ESP से';
+  $('modeTxt').textContent='फ़ोन का WiFi "ESP-Timer" से जुड़ा हो (पासवर्ड 12345678)';
+  $('ipHelp').textContent='आम तौर पर http://192.168.4.1 ही रहता है';
+ }
+ $('ip').value=base;
+}
+let cur=0,last=-1,synced=false,loaded=false;
+const N=4;
+const names=['तैयार','चल रहा है...','रुका हुआ है','✅ समय खत्म!'];
+function pad(n){return String(n).padStart(2,'0')}
+function hms(t){t=Math.max(0,Math.floor(t));return pad(Math.floor(t/3600))+':'+pad(Math.floor(t%3600/60))+':'+pad(t%60)}
+function hm(t){return pad(Math.floor(t/3600)%24)+':'+pad(Math.floor(t%3600/60))}
+function mins(sec){let m=Math.ceil(sec/60);return m>=60?Math.floor(m/60)+' घंटे '+(m%60)+' मिनट':m+' मिनट'}
+function pre(x){$('h').value=Math.floor(x/3600);$('m').value=Math.floor(x%3600/60);$('s').value=x%60}
+
+let html='';
+for(let i=0;i<N;i++){
+ html+='<div class="slot"><input type="checkbox" id="en'+i+'">'+
+  '<input type="time" id="tm'+i+'" value="06:00">'+
+  '<input class="dur" type="number" id="du'+i+'" min="1" max="1440" value="30"><span>मिनट</span></div>';
+}
+$('slots').innerHTML=html;
+
+function saveIp(){
+ let v=$('ip').value.trim();
+ if(!v)return;
+ if(!/^https?:\/\//.test(v))v='http://'+v;
+ v=v.replace(/\/+$/,'');base=v;$('ip').value=v;
+ if(routerMode)ls('espRouterIp',v.replace(/^https?:\/\//,''));else ls('espBase',v);
+ synced=false;loaded=false;cmd('/status');
+}
+
+function get(path){
+ if(routerMode&&!base)return Promise.reject(new Error('no ip'));
+ const c=new AbortController();const t=setTimeout(()=>c.abort(),3000);
+ return fetch(base+path,{signal:c.signal,cache:'no-store'}).then(r=>r.json()).finally(()=>clearTimeout(t));
+}
+const qual=['बहुत कमज़ोर','कमज़ोर','ठीक','अच्छा','बहुत अच्छा'];
+let latAvg=null;
+function showSignal(lat){
+ let lvl=0,txt='';
+ const native=window.Android&&typeof Android.rssi==='function';
+ if(native){
+  let r=0;try{r=Android.rssi();}catch(e){}
+  if(!r){txt='WiFi से नहीं जुड़ा';}
+  else{lvl=r>=-55?4:r>=-65?3:r>=-75?2:r>=-85?1:0;txt=qual[lvl]+' ('+r+' dBm)';}
+ }else{
+  if(lat==null){latAvg=null;txt='कनेक्शन नहीं';}
+  else{
+   latAvg=latAvg==null?lat:latAvg*0.7+lat*0.3;
+   lvl=latAvg<80?4:latAvg<200?3:latAvg<500?2:1;
+   txt='कनेक्शन: '+qual[lvl]+' ('+Math.round(latAvg)+' ms)';
+  }
+ }
+ if(native)txt='सिग्नल: '+txt;
+ const b=$('bars');b.className='bars l'+lvl;
+ [...b.children].forEach((el,i)=>{el.className=i<lvl?'on':'';});
+ $('sigTxt').textContent=txt;
+}
+function cmd(path){
+ if(routerMode&&!base){$('conn').className='bad';$('conn').textContent='ESP का घर वाला IP पता नहीं। नीचे "ESP का घर वाला IP" भरें, या एक बार "सीधे ESP से" वाले तरीके से जुड़ें।';return;}
+ const t0=performance.now();
+ get(path).then(d=>{
+  showSignal(performance.now()-t0);
+  $('conn').className='ok';$('conn').textContent='ESP से जुड़ा है';
+  show(d);
+  if(!synced)syncTime();
+  if(!loaded)loadSched();
+ }).catch(()=>{
+  showSignal(null);
+  $('conn').className='bad';$('conn').textContent='ESP से कनेक्शन नहीं है। फ़ोन का WiFi "ESP-Timer" से जोड़ें।';
+ });
+}
+function syncTime(){
+ const t=Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60;
+ get('/settime?t='+t).then(()=>{synced=true;}).catch(()=>{});
+}
+function loadSched(){
+ get('/sched').then(a=>{
+  loaded=true;
+  for(let i=0;i<N&&i<a.length;i++){
+   $('en'+i).checked=a[i][0]==1;
+   $('tm'+i).value=pad(a[i][1])+':'+pad(a[i][2]);
+   $('du'+i).value=a[i][3]||30;
+  }
+ }).catch(()=>{});
+}
+function saveSched(){
+ let parts=[];
+ for(let i=0;i<N;i++){
+  const tv=($('tm'+i).value||'06:00').split(':');
+  let d=parseInt($('du'+i).value)||0;
+  if($('en'+i).checked&&(d<1||d>1440)){$('saveMsg').className='bad';$('saveMsg').textContent='मिनट 1 से 1440 के बीच डालें';return;}
+  parts.push(($('en'+i).checked?1:0)+','+(+tv[0])+','+(+tv[1])+','+Math.max(0,Math.min(1440,d)));
+ }
+ get('/savesched?d='+parts.join(';')).then(()=>{
+  $('saveMsg').className='ok';$('saveMsg').textContent='✅ शेड्यूल सेव हो गया';
+  setTimeout(()=>{$('saveMsg').textContent='';},3000);
+ }).catch(()=>{$('saveMsg').className='bad';$('saveMsg').textContent='सेव नहीं हुआ, फिर कोशिश करें';});
+}
+
+function start(){
+ let t=(+$('h').value||0)*3600+(+$('m').value||0)*60+(+$('s').value||0);
+ if(t<=0){$('st').textContent='पहले समय डालें';return;}
+ cmd('/start?s='+t+'&mode='+$('mode').value);
+}
+function pr(){if(cur==1)cmd('/pause');else if(cur==2)cmd('/resume');}
+
+function show(d){
+ if(d.net&&d.ip)ls('espRouterIp',d.ip);
+ if(d.clk>=0){
+  $('clk').className='';
+  $('clk').textContent='घड़ी: '+hms(d.clk)+(d.ntp?'  (इंटरनेट समय)':d.rtc?'  (RTC लगा है)':'');
+ }else{
+  $('clk').className='warn';
+  $('clk').textContent='घड़ी सेट नहीं है, फ़ोन से सेट हो रही है...';
+ }
+ if(d.net!==undefined){
+  $('net').textContent=d.net?('इंटरनेट: जुड़ा ('+d.ip+(d.st?', पक्का':'')+')  •  Firebase '+(d.fb?'✓':'✗')):'इंटरनेट: नहीं जुड़ा (सिर्फ़ पास से चलेगा)';
+ }
+ $('relay').textContent=d.relay?'पंप ON':'पंप OFF';
+ $('relay').className=d.relay?'on':'';
+
+ let s='';
+ if(d.clk<0){s='घड़ी सेट होने के बाद शेड्यूल चलेगा';}
+ else if(d.sch>=0&&!d.skip){s='💧 शेड्यूल चल रहा है, '+mins(d.schRem)+' बाकी';}
+ else if(d.sch>=0&&d.skip){s='आज का यह शेड्यूल रोका गया है';}
+ else if(d.nx>=0){s='अगला शेड्यूल: '+hm(d.nxAt)+' ('+mins(d.nxIn)+' बाद)';}
+ else{s='कोई शेड्यूल चालू नहीं है';}
+ $('schSt').textContent=s;
+ $('bSkip').style.display=(d.sch>=0&&!d.skip)?'block':'none';
+
+ cur=d.state;
+ $('disp').textContent=hms(Math.ceil(d.rem/1000));
+ $('st').textContent=names[d.state]||'';
+ let p=0;
+ if(d.state==3)p=100;else if(d.state>0&&d.total>0)p=(d.total-d.rem)/d.total*100;
+ $('fill').style.width=p+'%';
+ $('bPause').textContent=cur==2?'फिर चलाएं':'रोकें';
+ if(d.state==3&&last!=3&&last!=-1&&navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
+ last=d.state;
+}
+
+// ---------- घर का WiFi / पक्का IP ----------
+let NC=null;
+const ipOk=v=>/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(v);
+function ipToggle(){$('ipBox').style.display=$('wSt').checked?'block':'none';}
+function netMsg(c,t){$('netMsg').className='small '+c;$('netMsg').textContent=t;}
+function loadNet(fill){
+ get('/netcfg').then(n=>{
+  NC=n;
+  let t=n.net?('जुड़ा: "'+n.ssid+'"  •  IP '+n.cur+(n.st&&!n.stf?' (पक्का)':' (राउटर से)')+'  •  सिग्नल '+n.rssi+' dBm'):('"'+n.ssid+'" से नहीं जुड़ा');
+  if(n.stf)t+='  •  पक्का IP काम नहीं किया, राउटर वाला IP लिया';
+  if(!n.saved)t+='  •  (config.h वाली सेटिंग)';
+  $('netInfo').textContent=t;
+  if(fill){
+   $('wSsid').value=n.ssid||'';$('wSt').checked=n.st==1;
+   if(n.st==1){$('wIp').value=n.ip;$('wGw').value=n.gw;$('wMask').value=n.mask;}
+   ipToggle();
+  }
+ }).catch(()=>{});
+}
+function fillIp(){
+ if(!NC||!NC.net||!NC.cur){netMsg('warn','ESP अभी घर के WiFi से जुड़ा नहीं है, IP हाथ से भरें');return;}
+ const p=NC.cur.split('.');p[3]='200';
+ $('wIp').value=p.join('.');$('wGw').value=NC.curGw;$('wMask').value=NC.curMask||'255.255.255.0';
+ netMsg('ok','भर दिया। चाहें तो आखिरी नंबर बदल लें (200-250 के बीच अच्छा)।');
+}
+function scan(){
+ $('bScan').disabled=true;$('scanList').innerHTML='';netMsg('','WiFi खोज रहा है (5 सेकंड)...');
+ const c=new AbortController();const t=setTimeout(()=>c.abort(),15000);
+ fetch(base+'/scan',{signal:c.signal,cache:'no-store'}).then(r=>r.json()).then(a=>{
+  netMsg('',a.length?'नीचे से अपना WiFi चुनें':'कोई WiFi नहीं मिला');
+  a.sort((x,y)=>y.r-x.r).forEach(w=>{
+   const b=document.createElement('button');b.className='p';
+   b.textContent=w.s+'   ('+w.r+' dBm'+(w.o?', बिना पासवर्ड':'')+')';
+   b.onclick=()=>{$('wSsid').value=w.s;$('scanList').innerHTML='';$('wPass').focus();};
+   $('scanList').appendChild(b);
+  });
+ }).catch(()=>netMsg('bad','खोज नहीं पाया, फिर कोशिश करें')).finally(()=>{clearTimeout(t);$('bScan').disabled=false;});
+}
+function saveNet(){
+ const ssid=$('wSsid').value.trim(),pass=$('wPass').value,st=$('wSt').checked;
+ if(!ssid){netMsg('bad','WiFi का नाम डालें');return;}
+ if(pass&&pass.length<8){netMsg('bad','WiFi पासवर्ड कम से कम 8 अक्षर का होता है');return;}
+ if(NC&&ssid!==NC.ssid&&!pass&&!confirm('पासवर्ड खाली है। क्या यह बिना पासवर्ड वाला WiFi है?'))return;
+ let q='/savenet?ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass)+'&st='+(st?1:0);
+ if(st){
+  const ip=$('wIp').value.trim(),gw=$('wGw').value.trim(),mk=$('wMask').value.trim();
+  if(!ipOk(ip)||!ipOk(gw)||!ipOk(mk)){netMsg('bad','IP, Gateway और Subnet ऐसे लिखें: 192.168.0.200');return;}
+  q+='&ip='+ip+'&gw='+gw+'&mask='+mk;
+ }
+ $('bNet').disabled=true;netMsg('','सेव कर रहा है...');
+ get(q).then(r=>{
+  if(r.ok){$('wPass').value='';
+   if(st)ls('espRouterIp',$('wIp').value.trim());
+   netMsg('ok',routerMode?'✅ सेव हो गया। ESP नए WiFi/IP से जुड़ रहा है, यह पेज कुछ सेकंड के लिए कट सकता है। अगर IP बदला है तो नया IP ऊपर अपने आप ले लिया गया है।':'✅ सेव हो गया। ESP नए WiFi से जुड़ रहा है। 20-30 सेकंड बाद ऊपर स्थिति देखें। फ़ोन का "ESP-Timer" WiFi कुछ सेकंड के लिए कट सकता है, तो दोबारा जोड़ लें।');
+   if(routerMode&&st){base='http://'+$('wIp').value.trim();$('ip').value=base;}
+   setTimeout(()=>loadNet(false),20000);}
+  else netMsg('bad',r.msg||'सेव नहीं हुआ');
+ }).catch(()=>netMsg('bad','सेव नहीं हुआ, फिर कोशिश करें')).finally(()=>{$('bNet').disabled=false;});
+}
+function resetNet(){
+ if(!confirm('फ़ोन से डाली WiFi सेटिंग हटाकर config.h वाली पर लौटें?'))return;
+ get('/resetnet').then(()=>{netMsg('ok','config.h वाली WiFi पर लौट रहा है...');setTimeout(()=>loadNet(true),20000);}).catch(()=>netMsg('bad','नहीं हुआ'));
+}
+loadNet(true);
+if(location.hash==='#wifi')setTimeout(()=>{const w=$('wifi');if(w){w.scrollIntoView({behavior:'smooth'});w.style.outline='2px solid #f59e0b';}},300);
+setInterval(()=>{if(!document.hidden)loadNet(false);},10000);
+
+setInterval(()=>{if(!document.hidden)cmd('/status');},1000);
+setInterval(()=>{synced=false;},600000);
+cmd('/status');
+</script>
+</body>
+</html>

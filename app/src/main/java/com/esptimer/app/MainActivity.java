@@ -10,6 +10,7 @@ import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());   // confirm()/alert() dialog dikhane ke liye
         web.addJavascriptInterface(new Bridge(), "Android");
 
         // ESP ke WiFi me internet nahi hota, isliye Android requests ko mobile data
@@ -61,6 +63,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ESP ke WiFi ("ESP-Timer") me internet nahi hota. Tab Android requests ko mobile data
+    // par bhej deta hai. Isliye: bina internet wale WiFi par ho to app ko usi WiFi se jodo,
+    // internet wale WiFi / mobile data par Android ko khud chunne do (Firebase ke liye).
+    private Network boundNet = null;
+
     private void bindToWifi() {
         cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm == null) return;
@@ -72,13 +79,23 @@ public class MainActivity extends Activity {
 
         wifiCallback = new ConnectivityManager.NetworkCallback() {
             @Override
-            public void onAvailable(Network network) {
-                cm.bindProcessToNetwork(network);
+            public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                boolean hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                if (!hasInternet) {
+                    cm.bindProcessToNetwork(network);
+                    boundNet = network;
+                } else if (network.equals(boundNet)) {
+                    cm.bindProcessToNetwork(null);
+                    boundNet = null;
+                }
             }
 
             @Override
             public void onLost(Network network) {
-                cm.bindProcessToNetwork(null);
+                if (network.equals(boundNet)) {
+                    cm.bindProcessToNetwork(null);
+                    boundNet = null;
+                }
             }
         };
 
